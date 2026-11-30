@@ -23,15 +23,18 @@ test('release before command delivery is consumed only once and must be observed
   assert.equal(released({ down: 1100, up: 1020, consumed: 0 }, 1150), false);
   assert.equal(released({ down: 1000, up: 1020, consumed: 0 }, 3000), false);
 });
-test('custom shortcuts without Option do not promise release confirmation', () => {
+test('Option is recognized in symbolic and textual shortcuts', () => {
   assert.equal(usesOption('⌥+Q'), true); assert.equal(usesOption('Alt+Shift+Q'), true);
   assert.equal(usesOption('⌥Q'), true); assert.equal(usesOption('⌥⇧Q'), true);
   assert.equal(usesOption('Option+Q'), true); assert.equal(usesOption('Command+Q'), false);
 });
-test('Command and Option release keys match actual Chrome shortcut encodings', () => {
+test('Release keys match Chrome shortcut encodings', () => {
   assert.equal(SwitchTab.releaseKey('⌘X'), 'Meta');
   assert.equal(SwitchTab.releaseKey('⌘⇧X'), 'Meta');
   assert.equal(SwitchTab.releaseKey('Command+X'), 'Meta');
   assert.equal(SwitchTab.releaseKey('Alt+X'), 'Alt');
-  assert.equal(SwitchTab.releaseKey('Ctrl+J'), null);
+  assert.equal(SwitchTab.releaseKey('⌃⇧X'), 'Control');
+  assert.equal(SwitchTab.releaseKey('MacCtrl+Shift+X'), 'Control');
+  assert.equal(SwitchTab.releaseKey('Ctrl+J'), 'Control');
+  assert.equal(SwitchTab.releaseKey(''), null);
 });

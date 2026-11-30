@@ -36,7 +36,7 @@ chrome.runtime.onMessage.addListener((message, sender) => {
   if (sender.id === chrome.runtime.id && message.type === 'panel-state' && message.token === token) apply(message);
 });
 window.addEventListener('keyup', event => {
-  if (!event.isTrusted || !['Meta', 'Alt'].includes(event.key)) return;
+  if (!event.isTrusted || !SwitchTab.releaseLabel(event.key)) return;
   releasedKeys.add(event.key);
   if (event.key === releaseKey) void confirm();
 }, true);
@@ -59,7 +59,7 @@ window.addEventListener('blur', () => { if (hasFocused && !committing) cancel(fa
     releaseKey = SwitchTab.releaseKey(data.shortcut);
     if (releasedKeys.has(releaseKey)) { await confirm(); return; }
     ui = new SwitchTabUI({ mount: document.querySelector('#mount'), tabs: data.tabs, popup: true,
-      hint: releaseKey ? `松开 ${releaseKey === 'Meta' ? '⌘' : '⌥'} 确认 · ←→ 选择 · Esc 取消` : 'Enter 确认 · ←→ 选择 · Esc 取消',
+      hint: releaseKey ? `松开 ${SwitchTab.releaseLabel(releaseKey)} 确认 · ←→ 选择 · Esc 取消` : 'Enter 确认 · ←→ 选择 · Esc 取消',
       onChoose: index => { select(0, index); void confirm(); }, onCancel: () => cancel(true) });
     ui.select(SwitchTab.wrap(offset, data.tabs.length));
   } catch (error) { fail(error); }

@@ -93,9 +93,9 @@ try {
   // Command delivery is injected here; OS keyboard dispatch is a separate manual check.
   await c.keyboard.down(modifier); await invoke(); await c.keyboard.up(modifier);
   await waitActive('Tab B');
-  await b.keyboard.down(modifier); await invoke(); await b.keyboard.up(modifier);
+  await b.keyboard.down('Control'); await invoke(1, '⌃⇧K'); await b.keyboard.up('Control');
   await waitActive('Tab C');
-  console.log('PASS quick release / MRU toggle');
+  console.log('PASS quick release / MRU toggle with default and custom Control shortcuts');
 
   await c.keyboard.down(modifier); await invoke(); await invoke();
   await c.waitForTimeout(220);
@@ -109,9 +109,9 @@ try {
   assert.equal(await active(), 'Tab A');
   console.log('PASS Escape cancellation');
 
-  await invoke(1, 'Ctrl+J'); await a.waitForTimeout(180); await a.keyboard.press('Enter');
+  await invoke(1, ''); await a.waitForTimeout(180); await a.keyboard.press('Enter');
   await waitActive('Tab C');
-  console.log('PASS custom shortcut Enter fallback');
+  console.log('PASS Enter confirmation without a release key');
 
   await c.keyboard.down(modifier); await invoke(-1); await invoke();
   await c.keyboard.up(modifier); await waitActive('Tab A');
@@ -122,7 +122,7 @@ try {
   console.log('PASS observed release preceding command delivery');
 
   await c.frameLocator('iframe').getByRole('textbox').focus();
-  await invoke(1, 'Ctrl+J'); await c.keyboard.press('Enter');
+  await invoke(1, ''); await c.keyboard.press('Enter');
   await waitActive('Tab A');
   assert.equal(await c.frames()[1].evaluate(() => Boolean(window.submitted)), false);
   console.log('PASS immediate iframe confirmation never submits underlying form');
@@ -232,6 +232,26 @@ try {
   await worker.evaluate(id => chrome.windows.remove(id), otherId);
   console.log('PASS focus loss closes the switcher without stealing another window focus');
   } else console.log('SKIP native window focus: run npm run test:browser:headed');
+  const options = await context.newPage();
+  await options.goto(new URL('options.html', worker.url()).href);
+  await expect(options.locator('#switch-next')).toHaveText(actualShortcut);
+  const shortcutSettingsOpened = context.waitForEvent('page');
+  await options.getByRole('button', { name: '打开 Chrome 快捷键设置' }).click();
+  const shortcutSettings = await shortcutSettingsOpened;
+  await shortcutSettings.waitForURL('chrome://extensions/shortcuts');
+  await expect(shortcutSettings.getByText('选择下一个最近标签', { exact: true })).toBeVisible();
+  const reverse = shortcutSettings.locator('.command-entry').filter({ hasText: '反向选择最近标签' });
+  await reverse.locator('cr-shortcut-input #edit').click();
+  await shortcutSettings.keyboard.press('Control+Shift+K');
+  const readReverseShortcut = () => worker.evaluate(async () =>
+    (await chrome.commands.getAll()).find(item => item.name === 'switch-previous').shortcut);
+  await expect.poll(readReverseShortcut).toMatch(/^(?:⌃⇧|⇧⌃|Ctrl\+Shift\+)K$/);
+  const customShortcut = await readReverseShortcut();
+  await shortcutSettings.close();
+  await expect(options.locator('#switch-previous')).toHaveText(customShortcut);
+  await options.close();
+  console.log('PASS Chrome remapping updates the shortcut shown in options');
+
   assert.deepEqual(errors, []);
 } finally {
   await context.close(); await new Promise(resolve => server.close(resolve));

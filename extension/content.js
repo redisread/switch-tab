@@ -2,7 +2,7 @@
   if (globalThis.__switchTabContentInstalled) return;
   globalThis.__switchTabContentInstalled = true;
   const topFrame = window === window.top;
-  const releases = { Alt: { down: 0, up: 0, consumed: 0 }, Meta: { down: 0, up: 0, consumed: 0 } };
+  const releases = Object.fromEntries(['Alt', 'Control', 'Meta'].map(key => [key, { down: 0, up: 0, consumed: 0 }]));
   let session = null;
   let previewEpoch = 0;
   const send = message => chrome.runtime.sendMessage(message);
@@ -22,7 +22,7 @@
   function show(current) {
     if (session !== current || !current.data || current.ui) return;
     current.ui = new SwitchTabUI({ mount: document.documentElement, tabs: current.data.tabs,
-      hint: current.releaseKey ? `松开 ${current.releaseKey === 'Meta' ? '⌘' : '⌥'} 确认 · ⇧ 反向 · Esc 取消` : 'Enter 确认 · ←→ 选择 · Esc 取消',
+      hint: current.releaseKey ? `松开 ${SwitchTab.releaseLabel(current.releaseKey)} 确认 · ←→ 选择 · Esc 取消` : 'Enter 确认 · ←→ 选择 · Esc 取消',
       onChoose: index => { current.offset = index; void confirm(); }, onCancel: () => cancel() });
     current.ui.select(SwitchTab.wrap(current.offset, current.data.tabs.length));
   }
@@ -108,7 +108,7 @@
   for (const type of ['keydown', 'keyup']) {
     window.addEventListener(type, event => {
       if (!event.isTrusted) return;
-      if (!['Alt', 'Meta', 'Escape', 'Enter', 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(event.key)) return;
+      if (!releases[event.key] && !['Escape', 'Enter', 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(event.key)) return;
       const data = { type, key: event.key, shiftKey: event.shiftKey, at: Date.now() };
       if (topFrame) {
         if (session && !releases[event.key]) { event.preventDefault(); event.stopImmediatePropagation(); }
