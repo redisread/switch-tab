@@ -20,7 +20,16 @@ async function request(path, options = {}) {
   return response.json();
 }
 const status = () => request(`/v2/${resource}:fetchStatus`);
-const versions = revision => revision?.distributionChannels?.map(channel => channel.crxVersion) ?? [];
+const versions = revision => revision?.distributionChannels?.map(channel => channel.crxVersion).filter(Boolean) ?? [];
+function compareVersions(left, right) {
+  const leftParts = left.split('.').map(Number);
+  const rightParts = right.split('.').map(Number);
+  for (let i = 0; i < 4; i++) {
+    const difference = (leftParts[i] ?? 0) - (rightParts[i] ?? 0);
+    if (difference) return difference;
+  }
+  return 0;
+}
 async function report(data) {
   const summary = JSON.stringify({
     published: data.publishedItemRevisionStatus,
@@ -40,9 +49,15 @@ if (operation === 'publish') {
   if (before.lastAsyncUploadState === 'IN_PROGRESS') throw Error('An upload is still processing; query status before retrying');
   if (versions(before.publishedItemRevisionStatus).includes(version)) {
     console.log(`Version ${version} is already published.`);
+  } else if (versions(before.publishedItemRevisionStatus).some(current => compareVersions(current, version) >= 0)) {
+    console.log(`Version ${version} is no newer than a published version. Skipping upload.`);
   } else if (before.submittedItemRevisionStatus &&
       !['CANCELLED', 'REJECTED'].includes(before.submittedItemRevisionStatus.state)) {
-    throw Error('A submission already exists. Inspect its status before uploading a new version.');
+    if (versions(before.submittedItemRevisionStatus).includes(version)) {
+      console.log(`Version ${version} is already submitted.`);
+    } else {
+      throw Error('A submission already exists. Inspect its status before uploading a new version.');
+    }
   } else {
     async function findArchive(directory) {
       const files = [];
