@@ -50,9 +50,14 @@ try {
     { timeout: 10000, message: 'Background module ready' }).toBe('function');
   const shortcuts = await worker.evaluate(() => chrome.commands.getAll());
   const actualShortcut = shortcuts.find(item => item.name === 'switch-next').shortcut;
-  assert.ok(actualShortcut, 'Default shortcut must be assigned');
-  const modifier = process.platform === 'darwin' ? 'Meta' : 'Alt';
-  console.log('Registered shortcut:', actualShortcut);
+  const reverseShortcut = shortcuts.find(item => item.name === 'switch-previous').shortcut;
+  assert.ok(actualShortcut, 'Forward shortcut must be assigned');
+  if (process.platform === 'darwin') {
+    assert.equal(actualShortcut, '⌥X');
+    assert.equal(reverseShortcut, '⌥⇧X');
+  }
+  const modifier = 'Alt';
+  console.log('Registered shortcuts:', actualShortcut, reverseShortcut);
   const errors = [];
   const pages = [];
   for (const name of ['A', 'B', 'C']) {
@@ -113,7 +118,8 @@ try {
   await waitActive('Tab C');
   console.log('PASS Enter confirmation without a release key');
 
-  await c.keyboard.down(modifier); await invoke(-1); await invoke();
+  // Linux CI may leave the reverse binding unassigned. The injected direction still exercises reverse cycling.
+  await c.keyboard.down(modifier); await invoke(-1, reverseShortcut || actualShortcut); await invoke();
   await c.keyboard.up(modifier); await waitActive('Tab A');
   console.log('PASS reverse wraps without reordering candidates');
 
