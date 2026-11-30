@@ -22,7 +22,7 @@
   function show(current) {
     if (session !== current || !current.data || current.ui) return;
     current.ui = new SwitchTabUI({ mount: document.documentElement, tabs: current.data.tabs,
-      hint: current.releaseKey ? `松开 ${SwitchTab.releaseLabel(current.releaseKey)} 确认 · ⇧ 反向 · Esc 取消` : 'Enter 确认 · ←→ 选择 · Esc 取消',
+      hint: current.releaseKey ? `松开 ${SwitchTab.releaseLabel(current.releaseKey)} 确认 · ←→ 选择 · Esc 取消` : 'Enter 确认 · ←→ 选择 · Esc 取消',
       onChoose: index => { current.offset = index; void confirm(); }, onCancel: () => cancel() });
     current.ui.select(SwitchTab.wrap(current.offset, current.data.tabs.length));
   }

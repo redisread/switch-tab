@@ -243,9 +243,10 @@ try {
   const reverse = shortcutSettings.locator('.command-entry').filter({ hasText: '反向选择最近标签' });
   await reverse.locator('cr-shortcut-input #edit').click();
   await shortcutSettings.keyboard.press('Control+Shift+K');
-  const customShortcut = await worker.evaluate(async () =>
+  const readReverseShortcut = () => worker.evaluate(async () =>
     (await chrome.commands.getAll()).find(item => item.name === 'switch-previous').shortcut);
-  assert.match(customShortcut, /^(?:⌃⇧|⇧⌃|Ctrl\+Shift\+)K$/);
+  await expect.poll(readReverseShortcut).toMatch(/^(?:⌃⇧|⇧⌃|Ctrl\+Shift\+)K$/);
+  const customShortcut = await readReverseShortcut();
   await shortcutSettings.close();
   await expect(options.locator('#switch-previous')).toHaveText(customShortcut);
   await options.close();
