@@ -49,6 +49,7 @@ jobs:
         if: always()
         with:
           name: switch-tab
+          overwrite: true
           path: |
             dist/*.zip
             test-results/*.png
