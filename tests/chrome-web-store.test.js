@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+
 import { spawnSync } from 'node:child_process';
+
+const sourceVersion = JSON.parse(readFileSync('extension/manifest.json')).version;
 
 function run(operation, response) {
   const preload = `globalThis.fetch = async (url, options) => {
@@ -25,11 +28,26 @@ test('existing pending submission prevents upload', () => {
   assert.doesNotMatch(result.stderr, /Unexpected mutation/);
 });
 test('already published target version is an idempotent no-op', () => {
-  const result = run('publish', { publishedItemRevisionStatus: { state: 'PUBLISHED', distributionChannels: [{crxVersion:JSON.parse(readFileSync('extension/manifest.json')).version}] } });
+  const result = run('publish', { publishedItemRevisionStatus: { state: 'PUBLISHED', distributionChannels: [{crxVersion:sourceVersion}] } });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /already published/);
 });
 
+test('publication skips versions below the live store release', () => {
+  const [major, minor] = sourceVersion.split('.').map(Number);
+  const result = run('publish', { publishedItemRevisionStatus: {
+    distributionChannels: [{crxVersion: `${major}.${minor + 1}.0`}]
+  } });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /no newer than a published version/);
+});
+test('retrying a version already under review does not upload', () => {
+  const result = run('publish', { submittedItemRevisionStatus: {
+    state: 'PENDING_REVIEW', distributionChannels: [{crxVersion: sourceVersion}]
+  } });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /already submitted/);
+});
 test('an earlier asynchronous upload blocks retry before any mutation', () => {
   const result = run('publish', { lastAsyncUploadState: 'IN_PROGRESS' });
   assert.notEqual(result.status, 0);
@@ -42,7 +60,7 @@ test('a rejected revision allows a corrected package to reach archive validation
   assert.match(result.stderr, /release-artifact/);
 });
 
-test('a corrected release uploads the tested ZIP and submits it for review', async () => {
+test('an automatic release uploads the tested ZIP and submits it for review', async () => {
   const { mkdtemp, mkdir, writeFile, rm } = await import('node:fs/promises');
   const { tmpdir } = await import('node:os');
   const { resolve } = await import('node:path');
@@ -51,8 +69,14 @@ test('a corrected release uploads the tested ZIP and submits it for review', asy
     await mkdir(`${root}/extension`);
     await mkdir(`${root}/release-artifact`);
     await writeFile(`${root}/extension/manifest.json`, JSON.stringify({version:'1.0.0'}));
-    const zip = spawnSync('zip', ['-q', `${root}/release-artifact/switch-tab-1.0.0.zip`, 'manifest.json'], {cwd:`${root}/extension`});
-    assert.equal(zip.status, 0);
+    const stamp = spawnSync(process.execPath, [resolve('scripts/release-version.js')], {
+      cwd: root, encoding: 'utf8', env: { ...process.env, MAIN_RELEASE_RUN_NUMBER: '42' },
+    });
+    assert.equal(stamp.status, 0, stamp.stderr);
+    const packaged = spawnSync(process.execPath, [resolve('scripts/package.js')], { cwd: root, encoding: 'utf8' });
+    assert.equal(packaged.status, 0, packaged.stderr);
+    const { rename } = await import('node:fs/promises');
+    await rename(`${root}/dist/switch-tab-1.0.0.42.zip`, `${root}/release-artifact/switch-tab-1.0.0.42.zip`);
     const preload = `
       import assert from 'node:assert/strict';
       let step = 0;
@@ -65,7 +89,7 @@ test('a corrected release uploads the tested ZIP and submits it for review', asy
           assert.match(url, /:upload$/);
           assert.equal(options.method, 'POST');
           assert.equal(options.body.subarray(0,2).toString(), 'PK');
-          body = {uploadState:'SUCCEEDED',crxVersion:'1.0.0'};
+          body = {uploadState:'SUCCEEDED',crxVersion:'1.0.0.42'};
         }
         if (step === 3) {
           assert.match(url, /:publish$/);
