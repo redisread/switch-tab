@@ -3,7 +3,7 @@
 ## 自动化覆盖
 
 - `npm test`：MRU、后台会话校验、实际快捷键编码、缓存上限、URL/窗口隔离、导航失效及受限页面跳过测试。
-- `npm run test:browser`：加载真实扩展，检查 Chrome 注册正反向默认键（macOS 为 `⌥X`、`⌥⇧X`），并通过命令消息注入验证 Option/Alt 松键、循环、取消、iframe Enter 隔离、目标关闭、独立居中窗口及来源隔离，以及真实 captureVisibleTab 缩略图与横向卡片布局。
+- `npm run test:browser`：加载真实扩展，检查 Chrome 注册正向默认键，在 macOS 上同时核对 `⌥X` 和 `⌥⇧X`，并通过命令消息注入验证 Option/Alt 松键、循环、取消、iframe Enter 隔离、目标关闭、独立居中窗口及来源隔离，以及真实 captureVisibleTab 缩略图与横向卡片布局。
 - `npm run check`：清单资源与 JavaScript 语法。
 - `npm run package`：输出与清单版本一致的 ZIP。
 - 浏览器截图保存在 `test-results/`，包含横向面板、弹窗和深色弹窗。
