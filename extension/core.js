@@ -15,8 +15,10 @@ globalThis.SwitchTab = {
   releaseKey(shortcut) {
     if (shortcut.includes('⌘') || /(^|\+)(Command|Meta)(\+|$)/i.test(shortcut)) return 'Meta';
     if (this.usesOption(shortcut)) return 'Alt';
+    if (shortcut.includes('⌃') || /(^|\+)(Ctrl|Control|MacCtrl)(\+|$)/i.test(shortcut)) return 'Control';
     return null;
   },
+  releaseLabel(key) { return { Meta: '⌘', Alt: '⌥', Control: 'Control' }[key]; },
   // Only consume observed releases; a timeout is never evidence of a release.
   released({ down, up, consumed }, invokedAt) {
     return up > consumed && up >= down && down > 0 && up >= invokedAt - 1000;
