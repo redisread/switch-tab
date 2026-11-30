@@ -1,7 +1,9 @@
 name: Chrome Web Store
 on:
   push:
+    branches: [main]
     tags: ['v*']
+    paths: ['extension/**']
   workflow_dispatch:
     inputs:
       operation:
@@ -12,12 +14,14 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: chrome-web-store-release
+  group: ${{ github.event_name == 'workflow_dispatch' && inputs.operation == 'status' && 'chrome-web-store-status' || 'chrome-web-store-release' }}
   cancel-in-progress: false
 jobs:
   verify:
     if: github.event_name == 'push' || inputs.operation == 'publish'
     uses: ./.github/workflows/ci.yml
+    with:
+      main-release-run-number: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && format('{0}', github.run_number) || '' }}
   store:
     needs: verify
     if: always() && (needs.verify.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.operation == 'status'))
@@ -41,6 +45,10 @@ jobs:
         if: env.OPERATION == 'publish'
         run: |
           git merge-base --is-ancestor HEAD origin/main
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main ]]; then
+            MAIN_RELEASE_RUN_NUMBER="$GITHUB_RUN_NUMBER" node scripts/release-version.js
+            exit 0
+          fi
           node --input-type=module -e '
             import fs from "node:fs";
             const {version} = JSON.parse(fs.readFileSync("extension/manifest.json"));
