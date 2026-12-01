@@ -7,9 +7,29 @@ globalThis.SwitchTab = {
       .map(({ id, title, url }) => ({ id, title: title || '未命名标签', url: url || '' }));
   },
   wrap(index, size) { return size ? ((index % size) + size) % size : -1; },
-  domain(url) {
-    try { return new URL(url).hostname || new URL(url).protocol; }
-    catch { return '浏览器标签'; }
+  previewIdentity(url) {
+    let page;
+    try { page = new URL(url); }
+    catch { return { site: '', faviconUrl: '', unavailable: false }; }
+    switch (page.protocol) {
+      case 'chrome:': return { site: '浏览器页面', faviconUrl: '', unavailable: true };
+      case 'chrome-extension:': return { site: '扩展页面', faviconUrl: '', unavailable: true };
+      case 'file:': return { site: '本地文件', faviconUrl: '', unavailable: true };
+      case 'blob:': {
+        const origin = page.origin === 'null' ? null : new URL(page.origin);
+        return { site: origin?.hostname ?? '', faviconUrl: origin?.href ?? '', unavailable: false };
+      }
+      case 'https:':
+      case 'http:': {
+        const isWebStore = page.protocol === 'https:' && (
+          page.hostname === 'chromewebstore.google.com' ||
+          (page.hostname === 'chrome.google.com' &&
+            (page.pathname === '/webstore' || page.pathname.startsWith('/webstore/')))
+        );
+        return { site: page.hostname, faviconUrl: url, unavailable: isWebStore };
+      }
+      default: return { site: '', faviconUrl: '', unavailable: false };
+    }
   },
   usesOption(shortcut) { return shortcut.includes('⌥') || /(^|\+)(Alt|Option)(\+|$)/i.test(shortcut); },
   releaseKey(shortcut) {
