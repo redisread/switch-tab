@@ -97,6 +97,32 @@ try {
   });
   assert.equal(thumbnails.length, 2);
   assert.ok(thumbnails.every(image => image.width > 0 && image.width <= 480 && image.height > 0));
+  const fallback = await popup.evaluateHandle(() =>
+    new SwitchTabUI({
+      mount: document.body, popup: true, hint: '', onChoose() {}, onCancel() {},
+      tabs: [
+        { title: 'Web page', url: 'https://example.test/page' },
+        { title: 'Browser settings', url: 'chrome://settings' },
+        { title: 'Broken image', url: 'https://example.test/broken', thumbnail: 'data:image/jpeg;base64,AAAA' },
+        { title: 'Chrome Web Store', url: 'https://chromewebstore.google.com/' },
+        { title: 'Local document', url: 'file:///tmp/example.html' },
+      ],
+    }));
+  await expect.poll(() => fallback.evaluate(({ rows }) => rows.map(row => ({
+    hint: row.querySelector('.placeholder span:last-child')?.textContent,
+    identity: row.querySelector('.placeholder .site')?.textContent,
+    hasIcon: Boolean(row.querySelector('.placeholder .icon')),
+    label: row.getAttribute('aria-label'),
+  })))).toEqual([
+    { hint: '切回标签后尝试生成预览', identity: 'example.test', hasIcon: true, label: 'Web page，example.test，切回标签后尝试生成预览' },
+    { hint: '此页面不自动生成预览', identity: '浏览器页面', hasIcon: true, label: 'Browser settings，浏览器页面，此页面不自动生成预览' },
+    { hint: '切回标签后尝试生成预览', identity: 'example.test', hasIcon: true, label: 'Broken image，example.test，切回标签后尝试生成预览' },
+    { hint: '此页面不自动生成预览', identity: 'chromewebstore.google.com', hasIcon: true, label: 'Chrome Web Store，chromewebstore.google.com，此页面不自动生成预览' },
+    { hint: '此页面不自动生成预览', identity: '本地文件', hasIcon: true, label: 'Local document，本地文件，此页面不自动生成预览' },
+  ]);
+  await fallback.evaluate(ui => ui.close());
+  await fallback.dispose();
+  console.log('PASS missing and invalid thumbnails show site identity and preview availability');
   await mkdir('test-results', { recursive: true });
   await popup.screenshot({ path: 'test-results/recovered-thumbnails.png' });
   await popup.keyboard.press('Escape');

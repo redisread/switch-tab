@@ -20,11 +20,12 @@ globalThis.SwitchTabUI = class {
       .icon img { width:18px;height:18px;object-fit:contain; }
       .text { min-width:0;flex:1; }
       .title { white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;font-weight:550; }
-      .domain { display:none; }
       .preview { height:112px;width:100%;overflow:hidden;position:relative;border-radius:7px;background:linear-gradient(145deg,#e6e9ee,#dde2e9); }
       .thumbnail { display:block;width:100%;height:100%;object-fit:cover;object-position:top;outline:1px solid #0000001a;outline-offset:-1px; }
-      .placeholder { height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#687386;font-size:11px; }
-      .placeholder strong { font-size:26px;font-weight:500; }
+      .placeholder { height:100%;padding:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#556174;font-size:11px;text-align:center; }
+      .placeholder .icon { width:32px;height:32px;font-size:22px; }
+      .placeholder .icon img { width:28px;height:28px; }
+      .placeholder .site { display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:inherit;font-size:12px;font-weight:600; }
       footer { position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%); }
       footer.error { position:static;width:auto;height:auto;clip-path:none;padding:10px;color:#625a71;font-size:12px; }
       .empty { padding:32px;text-align:center;color:#625a71; }
@@ -60,28 +61,38 @@ globalThis.SwitchTabUI = class {
       row.className = 'row'; row.id = `switch-tab-option-${index}`;
       row.setAttribute('role', 'option');
       row.setAttribute('aria-selected', 'false');
+      const domain = SwitchTab.domain(tab.url);
+      const isWebPage = /^https?:\/\//.test(tab.url);
+      const isWebStore = ['chromewebstore.google.com', 'chrome.google.com']
+        .some(host => domain === host || domain.endsWith(`.${host}`));
       const icon = document.createElement('span'); icon.className = 'icon';
       icon.setAttribute('aria-hidden', 'true');
-      icon.textContent = SwitchTab.domain(tab.url).slice(0, 1).toUpperCase();
-      if (/^https?:/.test(tab.url)) {
+      const iconFallback = isWebPage ? domain.slice(0, 1).toUpperCase() : '↗';
+      icon.textContent = iconFallback;
+      if (isWebPage) {
         const image = document.createElement('img'); image.alt = '';
         // Chrome's local favicon service, never a remote favicon provider.
         image.src = `${chrome.runtime.getURL('_favicon/')}?pageUrl=${encodeURIComponent(tab.url)}&size=32`;
-        image.onerror = () => { image.remove(); icon.textContent = '↗'; };
+        image.onerror = () => { icon.textContent = iconFallback; };
         icon.replaceChildren(image);
       }
       const text = document.createElement('div'); text.className = 'text';
       const name = document.createElement('div'); name.className = 'title'; name.textContent = tab.title;
-      const domain = document.createElement('div'); domain.className = 'domain'; domain.textContent = SwitchTab.domain(tab.url);
-      text.append(name, domain);
+      text.append(name);
       const caption = document.createElement('div'); caption.className = 'caption';
       caption.append(icon, text);
       const preview = document.createElement('div'); preview.className = 'preview';
       const placeholder = () => {
         const empty = document.createElement('div'); empty.className = 'placeholder';
-        const letter = document.createElement('strong'); letter.textContent = SwitchTab.domain(tab.url).slice(0, 1).toUpperCase();
-        const label = document.createElement('span'); label.textContent = '暂无预览';
-        empty.append(letter, label); preview.replaceChildren(empty);
+        const site = document.createElement('strong'); site.className = 'site';
+        if (isWebPage) site.textContent = domain;
+        else if (tab.url.startsWith('file:')) site.textContent = '本地文件';
+        else if (tab.url.startsWith('chrome-extension:')) site.textContent = '扩展页面';
+        else site.textContent = '浏览器页面';
+        const label = document.createElement('span');
+        label.textContent = isWebPage && !isWebStore ? '切回标签后尝试生成预览' : '此页面不自动生成预览';
+        empty.append(icon, site, label); preview.replaceChildren(empty);
+        row.setAttribute('aria-label', `${tab.title}，${site.textContent}，${label.textContent}`);
       };
       if (tab.thumbnail?.startsWith('data:image/jpeg;base64,')) {
         const image = document.createElement('img'); image.className = 'thumbnail';
@@ -89,7 +100,7 @@ globalThis.SwitchTabUI = class {
         preview.append(image);
       } else placeholder();
       preview.setAttribute('aria-hidden', 'true');
-      row.title = `${tab.title} — ${SwitchTab.domain(tab.url)}`;
+      row.title = `${tab.title} — ${domain}`;
       row.append(preview, caption); row.addEventListener('click', () => onChoose(index));
       this.list.append(row); return row;
     });
