@@ -32,14 +32,14 @@
     "switch-next": {
       "suggested_key": {
         "default": "Alt+X",
-        "mac": "Option+X"
+        "mac": "Option+E"
       },
       "description": "选择下一个最近标签"
     },
     "switch-previous": {
       "suggested_key": {
         "default": "Alt+Shift+X",
-        "mac": "Option+Shift+X"
+        "mac": "Option+Shift+E"
       },
       "description": "反向选择最近标签"
     }
