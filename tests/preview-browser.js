@@ -97,8 +97,8 @@ try {
   });
   assert.equal(thumbnails.length, 2);
   assert.ok(thumbnails.every(image => image.width > 0 && image.width <= 480 && image.height > 0));
-  const fallback = await popup.evaluateHandle(() =>
-    new SwitchTabUI({
+  const fallback = await popup.evaluateHandle(() => {
+    const switcher = new SwitchTabUI({
       mount: document.body, popup: true, hint: '', onChoose() {}, onCancel() {},
       tabs: [
         { title: 'Web page', url: 'https://example.test/page' },
@@ -107,20 +107,26 @@ try {
         { title: 'Chrome Web Store', url: 'https://chromewebstore.google.com/' },
         { title: 'Local document', url: 'file:///tmp/example.html' },
       ],
-    }));
-  await expect.poll(() => fallback.evaluate(({ rows }) => rows.map(row => ({
+    });
+    const titleOffset = row =>
+      row.querySelector('.title').getBoundingClientRect().left - row.getBoundingClientRect().left;
+    return { switcher, titleOffset, initialBrokenOffset: titleOffset(switcher.rows[2]) };
+  });
+  await expect.poll(() => fallback.evaluate(({ switcher }) => switcher.rows.map(row => ({
     hint: row.querySelector('.placeholder span:last-child')?.textContent,
     identity: row.querySelector('.placeholder .site')?.textContent,
-    hasIcon: Boolean(row.querySelector('.placeholder .icon')),
+    icons: row.querySelectorAll('.placeholder .icon, .caption .icon').length,
     label: row.getAttribute('aria-label'),
   })))).toEqual([
-    { hint: '切回标签后尝试生成预览', identity: 'example.test', hasIcon: true, label: 'Web page，example.test，切回标签后尝试生成预览' },
-    { hint: '此页面不自动生成预览', identity: '浏览器页面', hasIcon: true, label: 'Browser settings，浏览器页面，此页面不自动生成预览' },
-    { hint: '切回标签后尝试生成预览', identity: 'example.test', hasIcon: true, label: 'Broken image，example.test，切回标签后尝试生成预览' },
-    { hint: '此页面不自动生成预览', identity: 'chromewebstore.google.com', hasIcon: true, label: 'Chrome Web Store，chromewebstore.google.com，此页面不自动生成预览' },
-    { hint: '此页面不自动生成预览', identity: '本地文件', hasIcon: true, label: 'Local document，本地文件，此页面不自动生成预览' },
+    { hint: '暂无预览', identity: 'example.test', icons: 2, label: 'Web page，example.test，暂无预览' },
+    { hint: '此页面不自动生成预览', identity: '浏览器页面', icons: 2, label: 'Browser settings，浏览器页面，此页面不自动生成预览' },
+    { hint: '暂无预览', identity: 'example.test', icons: 2, label: 'Broken image，example.test，暂无预览' },
+    { hint: '此页面不自动生成预览', identity: 'chromewebstore.google.com', icons: 2, label: 'Chrome Web Store，chromewebstore.google.com，此页面不自动生成预览' },
+    { hint: '此页面不自动生成预览', identity: '本地文件', icons: 2, label: 'Local document，本地文件，此页面不自动生成预览' },
   ]);
-  await fallback.evaluate(ui => ui.close());
+  assert.equal(await fallback.evaluate(({ switcher, titleOffset, initialBrokenOffset }) =>
+    switcher.rows.every(row => titleOffset(row) === initialBrokenOffset)), true);
+  await fallback.evaluate(({ switcher }) => switcher.close());
   await fallback.dispose();
   console.log('PASS missing and invalid thumbnails show site identity and preview availability');
   await mkdir('test-results', { recursive: true });
@@ -129,18 +135,15 @@ try {
   console.log('PASS recovered thumbnails decode and render in the real switcher');
 
   // Reload the actual extension while the existing pages and their form state remain open.
-  const extensionUrl = await worker.evaluate(() => chrome.runtime.getURL('popup.html'));
   const settings = await context.newPage();
   await settings.goto('chrome://extensions');
   await settings.evaluate(() => chrome.developerPrivate.updateProfileConfiguration({ inDeveloperMode: true }));
   await settings.close();
+  // Reload starts a new worker. An extension URL can reject navigation during the reload.
   const nextWorker = context.waitForEvent('serviceworker', { predicate: next => next !== worker, timeout: 10000 });
   nextWorker.catch(() => {});
   await worker.evaluate(() => chrome.runtime.reload()).catch(() => {});
-  const wakePage = await context.newPage();
-  await wakePage.goto(extensionUrl);
   const reloaded = await nextWorker;
-  await wakePage.close();
   await expect.poll(() => reloaded.evaluate(() => typeof globalThis.driver?.start), { timeout: 10000 }).toBe('function');
   await reloaded.evaluate(() => driver.start());
   await pages[1].bringToFront();

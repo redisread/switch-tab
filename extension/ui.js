@@ -61,38 +61,39 @@ globalThis.SwitchTabUI = class {
       row.className = 'row'; row.id = `switch-tab-option-${index}`;
       row.setAttribute('role', 'option');
       row.setAttribute('aria-selected', 'false');
-      const domain = SwitchTab.domain(tab.url);
-      const isWebPage = /^https?:\/\//.test(tab.url);
-      const isWebStore = ['chromewebstore.google.com', 'chrome.google.com']
-        .some(host => domain === host || domain.endsWith(`.${host}`));
-      const icon = document.createElement('span'); icon.className = 'icon';
-      icon.setAttribute('aria-hidden', 'true');
-      const iconFallback = isWebPage ? domain.slice(0, 1).toUpperCase() : '↗';
-      icon.textContent = iconFallback;
-      if (isWebPage) {
-        const image = document.createElement('img'); image.alt = '';
-        // Chrome's local favicon service, never a remote favicon provider.
-        image.src = `${chrome.runtime.getURL('_favicon/')}?pageUrl=${encodeURIComponent(tab.url)}&size=32`;
-        image.onerror = () => { icon.textContent = iconFallback; };
-        icon.replaceChildren(image);
-      }
+      const { site, faviconUrl, unavailable } = SwitchTab.previewIdentity(tab.url);
+      const iconFallback = faviconUrl ? site.slice(0, 1).toUpperCase() : '↗';
+      const createIcon = () => {
+        const icon = document.createElement('span'); icon.className = 'icon';
+        icon.setAttribute('aria-hidden', 'true');
+        icon.textContent = iconFallback;
+        if (faviconUrl) {
+          const image = document.createElement('img'); image.alt = '';
+          // Chrome's local favicon service, never a remote favicon provider.
+          image.src = `${chrome.runtime.getURL('_favicon/')}?pageUrl=${encodeURIComponent(faviconUrl)}&size=32`;
+          image.onerror = () => { icon.textContent = iconFallback; };
+          icon.replaceChildren(image);
+        }
+        return icon;
+      };
       const text = document.createElement('div'); text.className = 'text';
       const name = document.createElement('div'); name.className = 'title'; name.textContent = tab.title;
       text.append(name);
       const caption = document.createElement('div'); caption.className = 'caption';
-      caption.append(icon, text);
+      caption.append(createIcon(), text);
       const preview = document.createElement('div'); preview.className = 'preview';
       const placeholder = () => {
         const empty = document.createElement('div'); empty.className = 'placeholder';
-        const site = document.createElement('strong'); site.className = 'site';
-        if (isWebPage) site.textContent = domain;
-        else if (tab.url.startsWith('file:')) site.textContent = '本地文件';
-        else if (tab.url.startsWith('chrome-extension:')) site.textContent = '扩展页面';
-        else site.textContent = '浏览器页面';
+        empty.append(createIcon());
+        if (site) {
+          const identity = document.createElement('strong'); identity.className = 'site';
+          identity.textContent = site;
+          empty.append(identity);
+        }
         const label = document.createElement('span');
-        label.textContent = isWebPage && !isWebStore ? '切回标签后尝试生成预览' : '此页面不自动生成预览';
-        empty.append(icon, site, label); preview.replaceChildren(empty);
-        row.setAttribute('aria-label', `${tab.title}，${site.textContent}，${label.textContent}`);
+        label.textContent = unavailable ? '此页面不自动生成预览' : '暂无预览';
+        empty.append(label); preview.replaceChildren(empty);
+        row.setAttribute('aria-label', [tab.title, site, label.textContent].filter(Boolean).join('，'));
       };
       if (tab.thumbnail?.startsWith('data:image/jpeg;base64,')) {
         const image = document.createElement('img'); image.className = 'thumbnail';
@@ -100,7 +101,7 @@ globalThis.SwitchTabUI = class {
         preview.append(image);
       } else placeholder();
       preview.setAttribute('aria-hidden', 'true');
-      row.title = `${tab.title} — ${domain}`;
+      row.title = site ? `${tab.title} — ${site}` : tab.title;
       row.append(preview, caption); row.addEventListener('click', () => onChoose(index));
       this.list.append(row); return row;
     });

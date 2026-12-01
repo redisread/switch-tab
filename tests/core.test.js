@@ -16,6 +16,21 @@ test('reverse and forward cycle; empty window is a no-op', () => {
   assert.equal(wrap(-1, 5), 4); assert.equal(wrap(5, 5), 0); assert.equal(wrap(0, 0), -1);
   assert.deepEqual(candidates([tab(1)], tab(1)), []);
 });
+test('preview cards only mark known restricted pages and preserve the site of a blob URL', () => {
+  const { previewIdentity } = SwitchTab;
+  assert.deepEqual(previewIdentity(''), { site: '', faviconUrl: '', unavailable: false });
+  assert.deepEqual(previewIdentity('blob:https://example.test/1'), {
+    site: 'example.test', faviconUrl: 'https://example.test/', unavailable: false,
+  });
+  assert.equal(previewIdentity('https://example.test/report.pdf').unavailable, false);
+  assert.equal(previewIdentity('https://chrome.google.com/other').unavailable, false);
+  assert.equal(previewIdentity('https://chrome.google.com/webstore/detail/x').unavailable, true);
+  assert.equal(previewIdentity('https://chromewebstore.google.com/').unavailable, true);
+  assert.equal(previewIdentity('https://other.chromewebstore.google.com/').unavailable, false);
+  assert.equal(previewIdentity('chrome://settings').site, '浏览器页面');
+  assert.equal(previewIdentity('chrome-extension://id/page.html').site, '扩展页面');
+  assert.equal(previewIdentity('file:///tmp/report.pdf').site, '本地文件');
+});
 test('release before command delivery is consumed only once and must be observed', () => {
   assert.equal(released({ down: 1000, up: 1020, consumed: 0 }, 1050), true);
   assert.equal(released({ down: 1000, up: 1020, consumed: 1020 }, 1050), false);
