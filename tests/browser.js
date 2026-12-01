@@ -53,8 +53,8 @@ try {
   const reverseShortcut = shortcuts.find(item => item.name === 'switch-previous').shortcut;
   assert.ok(actualShortcut, 'Forward shortcut must be assigned');
   if (process.platform === 'darwin') {
-    assert.equal(actualShortcut, '⌥X');
-    assert.equal(reverseShortcut, '⌥⇧X');
+    assert.equal(actualShortcut, '⌥E');
+    assert.equal(reverseShortcut, '⌥⇧E');
   }
   const modifier = 'Alt';
   console.log('Registered shortcuts:', actualShortcut, reverseShortcut);
@@ -193,11 +193,11 @@ try {
   const releasePanel = await releasePanelPromise;
   await releasePanel.waitForLoadState(); await releasePanel.waitForTimeout(150);
   await releasePanel.keyboard.down(modifier);
-  await releasePanel.keyboard.press('x');
-  assert.equal(await active(), 'Switch Tab'); // X release alone does not commit.
+  await releasePanel.keyboard.press(actualShortcut.at(-1).toLowerCase());
+  assert.equal(await active(), 'Switch Tab'); // Releasing the letter key alone does not commit.
   await releasePanel.keyboard.up(modifier);
   await waitActive('Tab A');
-  console.log('PASS centered window commits on modifier release, not X release');
+  console.log('PASS centered window commits on modifier release, after releasing the letter key');
 
   // Slow only the panel's init response; release while its UI data is pending.
   await context.addInitScript(() => {
