@@ -1,7 +1,7 @@
 <p align="center"><img src="design/logo/kit/masters/symbol.svg" width="96" alt="Switch Tab 标志：跳格 S" /></p>
 <h1 align="center">Switch Tab</h1>
 <p align="center">
-  <a href="https://github.com/redisread/switch-tab/releases/latest"><img alt="GitHub 下载版本" src="https://img.shields.io/github/v/release/redisread/switch-tab?style=flat-square&amp;label=GitHub" /></a>
+  <a href="https://github.com/redisread/switch-tab/releases/latest"><img alt="GitHub 下载版本" src="https://img.shields.io/github/v/release/redisread/switch-tab?style=flat-square&amp;label=GitHub&amp;filter=v*" /></a>
   <a href="https://chromewebstore.google.com/detail/ideonahdmjchdogccohkedlkiakfdgbg"><img alt="Chrome 商店版本" src="https://img.shields.io/chrome-web-store/v/ideonahdmjchdogccohkedlkiakfdgbg?style=flat-square&amp;label=Chrome" /></a>
   <img alt="Edge 首发审核中" src="https://img.shields.io/badge/Edge-审核中-lightgrey?style=flat-square" />
   <a href="LICENSE"><img alt="MIT 许可证" src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" /></a>
