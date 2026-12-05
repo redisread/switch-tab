@@ -1,6 +1,10 @@
-# Switch Tab
-
-<img src="design/logo/kit/masters/horizontal.svg" width="360" alt="Switch Tab 标志：跳格 S" />
+<p align="center"><img src="design/logo/kit/masters/symbol.svg" width="96" alt="Switch Tab 标志：跳格 S" /></p>
+<h1 align="center">Switch Tab</h1>
+<p align="center">
+  <a href="https://github.com/redisread/switch-tab/releases/latest"><img alt="GitHub 下载版本" src="https://img.shields.io/github/v/release/redisread/switch-tab?style=flat-square&amp;label=GitHub%20下载" /></a>
+  <a href="https://chromewebstore.google.com/detail/ideonahdmjchdogccohkedlkiakfdgbg"><img alt="Chrome 商店版本" src="https://img.shields.io/chrome-web-store/v/ideonahdmjchdogccohkedlkiakfdgbg?style=flat-square&amp;label=Chrome" /></a>
+  <img alt="Edge 首发审核中" src="https://img.shields.io/badge/Edge-审核中-lightgrey?style=flat-square" />
+</p>
 
 一个面向 Chrome、Edge、Tabbit 等浏览器的最近标签切换扩展。按最近使用顺序，在当前窗口的标签之间快速切换。
 
@@ -8,17 +12,21 @@ arc 浏览器将停止维护，我怀念 arc 浏览器的切换最近标签页�
 
 ## 安装
 
+支持基于 Chromium 127 或更高版本、允许安装扩展的桌面浏览器。
+
 ### 快速安装
 
-在 Chrome 或 Edge 中打开 [Chrome 应用商店的 Switch Tab 页面](https://chromewebstore.google.com/detail/ideonahdmjchdogccohkedlkiakfdgbg)，点击安装。Edge 如有提示，先允许安装来自其他商店的扩展。
+- **Chrome**：从 [Chrome 应用商店](https://chromewebstore.google.com/detail/ideonahdmjchdogccohkedlkiakfdgbg) 安装。
+- **Edge**：Microsoft Edge 加载项商店首发审核中，可先使用下面的安装包。
+- **Tabbit**：先在 Chrome 安装 Switch Tab，再通过 Tabbit 设置从 Chrome 导入扩展。
 
-### 从安装包安装
+### 手动安装
 
-1. [下载 Switch Tab 安装包](https://github.com/redisread/switch-tab/releases/latest/download/switch-tab.zip)，解压到一个长期保留的文件夹。
+旧版发布记录中的 `package-47473142614` 对应安装包 **0.3.3**；从 **v0.3.4** 起，发布标签直接显示安装包版本。
+
+1. 从 [GitHub Releases](https://github.com/redisread/switch-tab/releases) 选择版本，下载 Chromium ZIP 并解压。
 2. 打开 `chrome://extensions`（Edge 用 `edge://extensions`），开启「开发者模式」。
 3. 点击「加载已解压的扩展程序」，选择包含 `manifest.json` 的文件夹。
-
-要求 Chrome 127 或兼容的 Chromium 浏览器。
 
 ## 操作
 
