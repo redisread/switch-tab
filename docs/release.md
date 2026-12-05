@@ -1,14 +1,42 @@
-# Chrome Web Store 发布
+# 发布 Switch Tab
 
-工作流 `.github/workflows/release.yml` 使用 Google Cloud Workload Identity Federation 和服务账号获取短期令牌。
+Chrome、Edge 和 GitHub 下载使用同一份 Chromium ZIP。PR 和 main 执行 CI。正式发布使用 main 历史中的三段数字版本标签，每段 0–65535，无前导零。
 
-## 使用
+1. 查看 Chrome 已发布和待审版本（下方 status 命令），并在 Edge Partner Center 查看已发布和待审版本。新版本必须高于这些版本。迁移基线为 Chrome 0.3.3.16、Edge 首发 0.3.3，下一版准备为 0.3.4。
+2. 在发布 PR 中更新 `extension/manifest.json` 的 version，并运行以下命令同步两个 npm 文件。通过 CI 和审查后合入 main。
 
-合并含 `extension/` 改动的 PR 后，`main` 的推送会自动触发 Chrome Web Store 工作流。它把运行序号追加到源码版本末尾，例如 `0.3.3.42`。同一次运行的重试使用同一版本。工作流先完整验证这个版本，再上传该次验证生成的 ZIP 并提交审核。商店审核通过后自动上架。
+   ```sh
+   npm version "$(node -p "require('./extension/manifest.json').version")" --allow-same-version --no-git-tag-version
+   ```
 
-日常合并无需打标签。PR 的 CI 校验扩展清单、JavaScript 语法、Node 单元测试和 ZIP。发布流程对实际发布提交执行同样的校验，并使用当次校验生成的 ZIP。浏览器回归在本地按需运行。源码版本仍使用三段数字。Chrome 的每段上限为 65535，包括自动追加的运行序号。手动版本标签发布仍可用，标签必须匹配源码版本，且待发布版本必须高于商店当前版本。Actions 的 `status` 用于查看已发布与待审版本。
+3. 在已更新的 main 上打标签：
 
-并发合并时，GitHub Actions 保留正在运行的发布和最新排队的发布。已有待审或暂存版本时，新的发布运行会停止。等上一版处理完毕，在 Actions 对最新一次因待审而停止的发布选择「Re-run failed jobs」，复用已验证的 ZIP。已提交或已发布的同一版本会跳过，低于商店的版本也会跳过。异步上传超时或 HTTP 错误后先查询状态，再决定是否重跑。提交成功表示已送审，正式上架以商店的已发布版本为准。
+   ```sh
+   git switch main
+   git pull --ff-only
+   tag="v$(node -p "require('./extension/manifest.json').version")"
+   git tag "$tag"
+   git push origin "$tag"
+   ```
+
+Release 提供带版本号的 Chromium ZIP 和固定下载名 switch-tab.zip。两个商店分别下载带版本号的附件，核验 GitHub 记录的 SHA-256、包内版本和文件内容，再提交审核。商店各自决定上架时间。
+
+## 查状态与重试
+
+```sh
+gh workflow run release.yml --ref main -f operation=status
+gh run list --workflow release.yml
+```
+
+若送审失败，先在商店后台确认该版本尚未送审或发布，尤其是在网络超时之后。仅重试失败的渠道，使用原有标签和 Release 附件。例如：
+
+```sh
+gh workflow run release.yml --ref v0.3.4 -f operation=retry-chrome
+# 或仅重试 Edge
+gh workflow run release.yml --ref v0.3.4 -f operation=retry-edge
+```
+
+保留已发布的标签和附件。需要更改扩展时发布新版本。
 
 ## 仓库变量
 
@@ -27,6 +55,6 @@ Cloud 项目需要启用 Chrome Web Store API、IAM Credentials API、STS API。
 
 - Secret `EDGE_API_KEY`：Publish API 密钥。
 - Variable `EDGE_CLIENT_ID`：对应的 Client ID。
-- Variable `EDGE_PRODUCT_ID`：扩展在 Partner Center 的 Product ID（GUID）。最后设置这一项以开启自动提交。
+- Variable `EDGE_PRODUCT_ID`：扩展在 Partner Center 的 Product ID（GUID）。
 
-此后推送到 main 的扩展变更会触发 Microsoft Edge Add-ons 工作流，也可在 Actions 中手动选择 main 运行。CI 用工作流运行序号生成第四段版本号，测试并打包后上传 ZIP，再提交认证。微软审核及上架状态请到 Partner Center 查看。[微软发布 API 文档](https://learn.microsoft.com/en-us/microsoft-edge/extensions/update/api/using-addons-api)
+Edge 首发通过后，核实公开商店链接，再把 README 中的审核标记换成链接和基于该商品真实版本的徽章。

@@ -2,11 +2,8 @@ name: CI
 on:
   pull_request:
   workflow_call:
-    inputs:
-      main-release-run-number:
-        description: Run number to use as the fourth Chrome extension version component
-        type: string
-        default: ''
+  push:
+    branches: [main]
 permissions:
   contents: read
 jobs:
@@ -17,15 +14,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Prepare automatic release version
-        if: inputs.main-release-run-number != ''
-        env:
-          MAIN_RELEASE_RUN_NUMBER: ${{ inputs.main-release-run-number }}
-        run: node scripts/release-version.js
+      - run: node scripts/check-version.js
       - run: npm run check
       - run: npm test
       - run: npm run package
-      - run: unzip -t dist/switch-tab-*.zip
+      - run: bash scripts/verify-package.sh dist
       - uses: actions/upload-artifact@v4
         with:
           name: switch-tab

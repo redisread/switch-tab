@@ -1,4 +1,4 @@
-import { readFile, readdir, appendFile } from 'node:fs/promises';
+import { readFile, appendFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
 
@@ -50,7 +50,7 @@ if (operation === 'publish') {
   if (versions(before.publishedItemRevisionStatus).includes(version)) {
     console.log(`Version ${version} is already published.`);
   } else if (versions(before.publishedItemRevisionStatus).some(current => compareVersions(current, version) >= 0)) {
-    console.log(`Version ${version} is no newer than a published version. Skipping upload.`);
+    throw Error(`Version ${version} is no newer than a published version.`);
   } else if (before.submittedItemRevisionStatus &&
       !['CANCELLED', 'REJECTED'].includes(before.submittedItemRevisionStatus.state)) {
     if (versions(before.submittedItemRevisionStatus).includes(version)) {
@@ -59,22 +59,12 @@ if (operation === 'publish') {
       throw Error('A submission already exists. Inspect its status before uploading a new version.');
     }
   } else {
-    async function findArchive(directory) {
-      const files = [];
-      for (const entry of await readdir(directory, { withFileTypes: true })) {
-        const path = `${directory}/${entry.name}`;
-        if (entry.isDirectory()) files.push(...await findArchive(path));
-        else if (entry.name === `switch-tab-${version}.zip`) files.push(path);
-      }
-      return files;
-    }
-    const archives = await findArchive('release-artifact');
-    if (archives.length !== 1) throw Error('Expected exactly one tested release archive');
-    const manifest = JSON.parse(execFileSync('unzip', ['-p', archives[0], 'manifest.json'], { encoding: 'utf8' }));
+    const archive = `release-artifact/switch-tab-${version}-chromium.zip`;
+    const manifest = JSON.parse(execFileSync('unzip', ['-p', archive, 'manifest.json'], { encoding: 'utf8' }));
     if (manifest.version !== version) throw Error('Archive version differs from checked-out source');
     const uploaded = await request(`/upload/v2/${resource}:upload`, {
       method: 'POST', headers: { 'Content-Type': 'application/zip' },
-      body: await readFile(archives[0]),
+      body: await readFile(archive),
     });
     let uploadState = uploaded.uploadState;
     for (let attempt = 0; uploadState === 'IN_PROGRESS' && attempt < 24; attempt++) {
