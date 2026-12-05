@@ -2,23 +2,23 @@
 
 <img src="design/logo/kit/masters/horizontal.svg" width="360" alt="Switch Tab 标志：跳格 S" />
 
-一个面向 macOS Chrome 的最近标签切换扩展。按最近使用顺序，在当前窗口的标签之间快速切换。
+一个面向 Chrome、Edge、Tabbit 等浏览器的最近标签切换扩展。按最近使用顺序，在当前窗口的标签之间快速切换。
+
+arc 浏览器将停止维护，我怀念 arc 浏览器的切换最近标签页面切换功能，所以开启了这个项目.
 
 ## 安装
 
-要求 Chrome 127 或更新版本。
+### 快速安装
 
-1. 下载仓库，或解压发布包。
-2. 打开 `chrome://extensions`，开启右上角「开发者模式」。
-3. 点击「加载已解压的扩展程序」，选择本仓库的 **extension** 目录（发布包则选择解压目录）。
-4. 已打开的普通网页会在切到前台后自动接入，无需刷新；停留片刻即可采集预览。
-5. 右键点击 Switch Tab 工具栏图标，选择「选项」，查看当前快捷键。点击「打开 Chrome 快捷键设置」可以分别更改或清除正向和反向快捷键。
+在 Chrome 或 Edge 中打开 [Chrome 应用商店的 Switch Tab 页面](https://chromewebstore.google.com/detail/ideonahdmjchdogccohkedlkiakfdgbg)，点击安装。Edge 如有提示，先允许安装来自其他商店的扩展。
 
-可以将 Switch Tab 固定到工具栏。点击图标也会在当前 Chrome 窗口中央打开切换器，不再使用右上角工具栏弹窗。
+### 从安装包安装
 
-更新后如果仍看到旧快捷键，可在 `chrome://extensions/shortcuts` 将正向改为 **⌥E**，反向改为 **⌥⇧E**。Chrome 会保留手动设置的绑定。
+1. [下载 Switch Tab 安装包](https://github.com/redisread/switch-tab/releases/latest/download/switch-tab.zip)，解压到一个长期保留的文件夹。
+2. 打开 `chrome://extensions`（Edge 用 `edge://extensions`），开启「开发者模式」。
+3. 点击「加载已解压的扩展程序」，选择包含 `manifest.json` 的文件夹。
 
-横向卡片显示最近一次访问时的页面缩略图。新安装后请先访问几个标签；未采集、受限或刚导航的页面显示「暂无预览」。预览不是后台实时画面。采集会在短暂失败后有限重试，并在回到页面时重新尝试；尚未访问和 Chrome 内部页面仍显示占位。
+要求 Chrome 127 或兼容的 Chromium 浏览器。
 
 ## 操作
 
