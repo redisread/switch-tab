@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Switch Tab — 最近标签切换",
+  "name": "Switch Tab",
   "version": "0.3.6",
   "description": "Switch between recently used tabs in the current window with Arc-style keyboard shortcuts and thumbnail previews.",
   "minimum_chrome_version": "127",
