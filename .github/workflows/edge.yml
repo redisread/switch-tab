@@ -1,0 +1,36 @@
+name: Microsoft Edge Add-ons
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['extension/**']
+permissions:
+  contents: read
+concurrency:
+  group: edge-addons-release
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.EDGE_PRODUCT_ID != '')
+    uses: ./.github/workflows/ci.yml
+    with:
+      main-release-run-number: ${{ format('{0}', github.run_number) }}
+  submit:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: switch-tab
+          path: dist
+      - name: Submit verified ZIP for certification
+        env:
+          EDGE_PRODUCT_ID: ${{ vars.EDGE_PRODUCT_ID }}
+          EDGE_CLIENT_ID: ${{ vars.EDGE_CLIENT_ID }}
+          EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
+        run: node scripts/edge-addons.js dist/switch-tab-*.zip
