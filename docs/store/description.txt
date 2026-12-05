@@ -1,0 +1,7 @@
+Switch Tab brings Arc-style recent tab switching to Chrome, Edge, and Tabbit. Jump back to the tab you just left, or browse thumbnail previews of your recently used tabs in the current window.
+
+On macOS, tap Option + E to return to the previous tab. To look further back, hold Option and press E again. Use Shift + E to go in the opposite direction. Release Option when the tab you want is highlighted.
+
+You can also use the arrow keys to select a tab, press Enter to switch, or press Esc to stay where you are. On Windows and Linux, the default shortcut is Alt + X. You can change these shortcuts in your browser’s extension shortcut settings.
+
+Tab thumbnails stay in local memory and are cleared when you quit the browser. Switch Tab works on desktop browsers based on Chromium 127 or later that support extensions.
