@@ -14,7 +14,7 @@ npm run package
 
 浏览器测试使用临时配置加载真实扩展，验证消息、标签切换和 UI；通过测试注入命令消息，**不等同于验证 macOS 原生快捷键分发**。截图输出到 `test-results/`，安装包输出到 `dist/`。
 
-设计见 [docs/design.md](design.md)，验收范围见 [docs/testing.md](testing.md)。
+设计见 [docs/design.md](design.md)，验收范围见 [docs/testing.md](testing.md)，分支与 PR 规范见 [CONTRIBUTING.md](../CONTRIBUTING.md)。
 
 ## 发版
 
