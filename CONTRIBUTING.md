@@ -20,4 +20,4 @@ agent/<name>/<short-kebab-slug>
 1. 从最新 `main` 创建分支，在分支上完成改动、文档和本地验证。
 2. 使用 Stamp 推送分支、创建 PR，并在 PR 中写明改动目的、范围和实际验证结果。不要直接向 GitHub 推送分支。
 3. PR 经独立审查和授权后，通过 Stamp 合并到 `main`。不要自行合并 PR。
-4. 合入 `main` 后如需发版，按 [docs/development.md](docs/development.md#发版) 执行。
+4. 需要发布时，必须在 PR 合并前先升级 `extension/manifest.json` 的版本，并同步 `package.json` 与 `package-lock.json`；合入 `main` 后推送同版本的 `v*` 标签，发布工作流才会自动执行。详见 [docs/development.md](docs/development.md#发版)。
