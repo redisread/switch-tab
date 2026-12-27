@@ -15,20 +15,38 @@ export class Previews {
     this.generation = 0;
     this.api = api;
     this.revisions = new Map();
+    this.entries = null;
+    this.loading = null;
     this.writes = Promise.resolve();
     this.lastCapture = 0;
   }
+  async load() {
+    if (this.entries) return this.entries;
+    if (!this.loading) {
+      this.loading = this.api.storage.session.get('previews').then(({ previews = {} }) => {
+        this.entries = previews && typeof previews === 'object' ? previews : {};
+        return this.entries;
+      }).finally(() => { this.loading = null; });
+    }
+    return this.loading;
+  }
   write(change) {
     this.writes = this.writes.catch(() => {}).then(async () => {
-      const { previews = {} } = await this.api.storage.session.get('previews');
-      change(previews);
-      await this.api.storage.session.set({ previews: trimPreviews(previews) });
+      const current = await this.load();
+      const previews = { ...current };
+      if (change(previews) === false) return;
+      const next = trimPreviews(previews);
+      await this.api.storage.session.set({ previews: next });
+      this.entries = next;
     });
     return this.writes;
   }
   invalidate(id) {
     this.revisions.set(id, (this.revisions.get(id) || 0) + 1);
-    return this.write(entries => { delete entries[id]; });
+    return this.write(entries => {
+      if (!(id in entries)) return false;
+      delete entries[id];
+    });
   }
   cancelScheduled() {
     clearTimeout(this.timer);
@@ -38,7 +56,7 @@ export class Previews {
     if (expectedGeneration !== this.generation) return;
     const generation = this.cancelScheduled();
     const attempt = async remaining => {
-      const captured = await this.capture(id).catch(() => false);
+      const captured = await this.capture(id, generation).catch(() => false);
       // A new tab/request replaces this job; never resurrect an obsolete capture.
       if (!captured && remaining && generation === this.generation) {
         this.timer = setTimeout(() => { void attempt(remaining - 1); }, 750);
@@ -46,13 +64,13 @@ export class Previews {
     };
     this.timer = setTimeout(() => { void attempt(2); }, 200);
   }
-  async capture(id) {
-    if (this.busy) return false;
+  async capture(id, expectedGeneration = this.generation) {
+    if (expectedGeneration !== this.generation || this.busy) return false;
     this.busy = true;
-    try { return await this.captureNow(id); } finally { this.busy = false; }
+    try { return await this.captureNow(id, expectedGeneration); } finally { this.busy = false; }
   }
-  async captureNow(id) {
-    if (Date.now() - this.lastCapture < 650) return;
+  async captureNow(id, expectedGeneration = this.generation) {
+    if (expectedGeneration !== this.generation || Date.now() - this.lastCapture < 650) return;
     this.lastCapture = Date.now();
     const api = this.api;
     const tab = await api.tabs.get(id);
@@ -65,8 +83,8 @@ export class Previews {
     const image = await api.tabs.captureVisibleTab(tab.windowId, { format: 'jpeg', quality: 65 });
     const current = await api.tabs.get(id);
     const after = await this.status(id);
-    if (!current.active || current.url !== tab.url || !after?.safe || after.epoch !== safe.epoch ||
-        (this.revisions.get(id) || 0) !== revision) return;
+    if (expectedGeneration !== this.generation || !current.active || current.url !== tab.url ||
+        !after?.safe || after.epoch !== safe.epoch || (this.revisions.get(id) || 0) !== revision) return;
     const bitmap = await createImageBitmap(await (await fetch(image)).blob());
     const width = Math.min(480, bitmap.width);
     const canvas = new OffscreenCanvas(width, Math.max(1, Math.round(bitmap.height * width / bitmap.width)));
@@ -79,15 +97,14 @@ export class Previews {
     const thumbnail = `data:image/jpeg;base64,${btoa(binary)}`;
     let saved = false;
     await this.write(entries => {
-      if ((this.revisions.get(id) || 0) === revision) {
-        entries[id] = { image: thumbnail, url: tab.url, windowId: tab.windowId, at: Date.now() };
-        saved = true;
-      }
+      if (expectedGeneration !== this.generation || (this.revisions.get(id) || 0) !== revision) return false;
+      entries[id] = { image: thumbnail, url: tab.url, windowId: tab.windowId, at: Date.now() };
+      saved = true;
     });
     return saved;
   }
   async attach(tabs, windowId) {
-    const { previews = {} } = await this.api.storage.session.get('previews');
+    const previews = await this.load();
     return tabs.map(tab => ({ ...tab, thumbnail:
       previews[tab.id]?.url === tab.url && previews[tab.id]?.windowId === windowId
         ? previews[tab.id].image : null }));

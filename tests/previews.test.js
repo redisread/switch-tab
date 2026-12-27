@@ -6,9 +6,12 @@ function fixture() {
   const state = { previews: {} };
   const tab = { id: 1, active: true, incognito: false, url: 'https://example.test/', windowId: 1 };
   let calls = 0;
+  let reads = 0;
+  let writes = 0;
   const api = {
     storage: { session: {
-      get: async () => structuredClone(state), set: async value => Object.assign(state, value),
+      get: async () => { reads++; return structuredClone(state); },
+      set: async value => { writes++; Object.assign(state, value); },
     } },
     windows: { get: async () => ({ focused: true }) },
     tabs: {
@@ -17,7 +20,8 @@ function fixture() {
       captureVisibleTab: async () => { calls++; return 'data:image/jpeg;base64,'; },
     },
   };
-  return { state, tab, api, manager: new Previews(api), calls: () => calls };
+  return { state, tab, api, manager: new Previews(api), calls: () => calls,
+    reads: () => reads, writes: () => writes };
 }
 
 test('preview cache has count and byte limits', () => {
@@ -34,6 +38,27 @@ test('cache cannot attach a screenshot to another URL or window', async () => {
   assert.equal((await manager.attach([{ id: 1, url: 'https://other.test/' }], 1))[0].thumbnail, null);
   assert.equal((await manager.attach([{ id: 1, url: 'https://example.test/' }], 2))[0].thumbnail, null);
   await manager.invalidate(1); assert.deepEqual(state.previews, {});
+});
+
+test('preview attachments reuse the session read and skip empty invalidation writes', async () => {
+  const f = fixture();
+  f.state.previews[1] = { image: 'image', url: f.tab.url, windowId: 1, at: 1 };
+  await f.manager.attach([{ id: 1, url: f.tab.url }], 1);
+  await f.manager.attach([{ id: 1, url: f.tab.url }], 1);
+  assert.equal(f.reads(), 1);
+  await f.manager.invalidate(99);
+  assert.equal(f.writes(), 0);
+  await f.manager.invalidate(1);
+  assert.equal(f.writes(), 1);
+});
+
+test('failed preview writes do not mutate the in-memory cache', async () => {
+  const f = fixture();
+  f.state.previews[1] = { image: 'image', url: f.tab.url, windowId: 1, at: 1 };
+  await f.manager.attach([{ id: 1, url: f.tab.url }], 1);
+  f.api.storage.session.set = async () => { throw new Error('storage unavailable'); };
+  await assert.rejects(f.manager.invalidate(1), /storage unavailable/);
+  assert.equal((await f.manager.attach([{ id: 1, url: f.tab.url }], 1))[0].thumbnail, 'image');
 });
 test('internal pages, inactive tabs, incognito and open overlays are never captured', async () => {
   for (const change of [{ url: 'chrome://settings' }, { active: false }, { incognito: true }]) {

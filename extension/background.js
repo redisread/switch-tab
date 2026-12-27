@@ -34,8 +34,9 @@ async function snapshot(sender) {
   const tabs = SwitchTab.candidates(await chrome.tabs.query({ windowId: source.windowId }), source);
   const session = { token: crypto.randomUUID(), sourceId: source.id, windowId: source.windowId,
     ids: tabs.map(tab => tab.id), created: Date.now() };
+  const attached = previews.attach(tabs, source.windowId);
   await chrome.storage.session.set({ [key(source.id)]: session });
-  return { ...session, tabs: await previews.attach(tabs, source.windowId) };
+  return { ...session, tabs: await attached };
 }
 
 async function commit(message, sender) {
@@ -112,16 +113,20 @@ async function dispatch(command, tab) {
     await centered.step(delta); return;
   }
   await centered.close(false);
-  const shortcuts = await chrome.commands.getAll();
-  const message = { type: 'invoke', at: Date.now(), sourceId: source.id, delta,
-    shortcut: shortcuts.find(item => item.name === command)?.shortcut || '' };
+  const shortcut = command === 'toolbar' ? '' : chrome.commands.getAll()
+    .then(commands => commands.find(item => item.name === command)?.shortcut || '');
   if (command !== 'toolbar') {
     try {
       await contentBridge.status(source.id);
-      const result = await chrome.tabs.sendMessage(source.id, message, { frameId: 0 });
+      const result = await chrome.tabs.sendMessage(source.id, {
+        type: 'invoke', at: Date.now(), sourceId: source.id, delta,
+        shortcut: await shortcut,
+      }, { frameId: 0 });
       if (result?.handled) return;
     } catch { /* Restricted page or content script not yet loaded. */ }
   }
+  const message = { type: 'invoke', at: Date.now(), sourceId: source.id, delta,
+    shortcut: await shortcut };
   await openCentered(source, message);
 }
 
@@ -160,8 +165,7 @@ chrome.tabs.onRemoved.addListener(id => {
   void chrome.storage.session.remove(key(id)); void previews.invalidate(id);
 });
 chrome.tabs.onActivated.addListener(({ tabId }) => {
-  // Invalidate any in-flight capture when the window switches away and back.
-  for (const [id, revision] of previews.revisions) previews.revisions.set(id, revision + 1);
+  // schedule() advances the generation, invalidating any in-flight capture in O(1).
   previews.revisions.set(tabId, (previews.revisions.get(tabId) || 0) + 1);
   previews.schedule(tabId);
 });

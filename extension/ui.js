@@ -12,7 +12,7 @@ globalThis.SwitchTabUI = class {
       .panel { width:max-content;max-width:min(1140px,100%);padding:10px;border:1px solid #ffffffb3;border-radius:24px;background:rgba(239,240,243,.97);color:#252933;box-shadow:0 18px 56px #11182726,0 2px 8px #11182712;font:13px/1.4 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; }
       .popup { width:100%;max-width:100%;border:0;border-radius:0;box-shadow:none; }
       .popup .list { width:max-content;max-width:100%;margin:auto; }
-      .list { outline:none;display:flex;gap:6px;padding:2px;overflow-x:auto;overscroll-behavior:contain;scrollbar-width:thin;max-width:100%; }
+      .list { outline:none;display:flex;gap:6px;padding:2px;overflow-x:auto;overscroll-behavior:contain;scrollbar-width:thin;max-width:100%;contain:layout paint; }
       .row { flex:0 0 194px;width:194px;min-width:0;padding:5px;border:1px solid transparent;border-radius:13px;text-align:left;color:inherit;cursor:pointer;background:transparent; }
       .row[aria-selected=true] { border-color:#92adbe;background:#dfe9ef;box-shadow:0 1px 3px #1825360d; }
       .caption { display:flex;align-items:center;gap:8px;padding:9px 5px 5px; }
@@ -53,6 +53,7 @@ globalThis.SwitchTabUI = class {
     panel.setAttribute('aria-label', '最近使用的标签');
     this.list = document.createElement('div');
     this.list.className = 'list'; this.list.tabIndex = 0;
+    this.selectedIndex = -1;
     this.list.setAttribute('role', 'listbox');
     this.list.setAttribute('aria-orientation', 'horizontal');
     this.list.setAttribute('aria-label', '选择要切换的标签');
@@ -118,10 +119,16 @@ globalThis.SwitchTabUI = class {
     this.list.focus({ preventScroll: true });
   }
   select(index) {
-    this.rows.forEach((row, i) => row.setAttribute('aria-selected', String(i === index)));
+    if (index === this.selectedIndex) return;
+    const previous = this.selectedIndex;
+    this.selectedIndex = index;
+    if (this.rows[previous]) this.rows[previous].setAttribute('aria-selected', 'false');
     if (this.rows[index]) {
+      this.rows[index].setAttribute('aria-selected', 'true');
       this.list.setAttribute('aria-activedescendant', this.rows[index].id);
       this.rows[index].scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+    } else {
+      this.list.removeAttribute('aria-activedescendant');
     }
   }
   error(message) { this.footer.classList.add('error'); this.footer.textContent = message; }

@@ -3,6 +3,8 @@
   globalThis.__switchTabContentInstalled = true;
   const topFrame = window === window.top;
   const releases = Object.fromEntries(['Alt', 'Control', 'Meta'].map(key => [key, { down: 0, up: 0, consumed: 0 }]));
+  const navigationKeys = new Set(['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Tab']);
+  const backwardKeys = new Set(['ArrowUp', 'ArrowLeft']);
   let session = null;
   let previewEpoch = 0;
   const send = message => chrome.runtime.sendMessage(message);
@@ -50,7 +52,7 @@
     if (session) {
       if (session.committing) return;
       session.offset += message.delta;
-      session.ui?.select(SwitchTab.wrap(session.offset, session.data.tabs.length));
+      if (session.ui && session.data) session.ui.select(SwitchTab.wrap(session.offset, session.data.tabs.length));
       return;
     }
     const current = { offset: message.delta < 0 ? -1 : 0, releaseKey: SwitchTab.releaseKey(message.shortcut),
@@ -99,16 +101,16 @@
     if (!session || event.type !== 'keydown') return;
     if (event.key === 'Escape') cancel();
     else if (event.key === 'Enter') void confirm();
-    else if (['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(event.key)) {
-      session.offset += ['ArrowUp', 'ArrowLeft'].includes(event.key) || (event.key === 'Tab' && event.shiftKey) ? -1 : 1;
-      session.ui?.select(SwitchTab.wrap(session.offset, session.data.tabs.length));
+    else if (navigationKeys.has(event.key)) {
+      session.offset += backwardKeys.has(event.key) || (event.key === 'Tab' && event.shiftKey) ? -1 : 1;
+      if (session.ui && session.data) session.ui.select(SwitchTab.wrap(session.offset, session.data.tabs.length));
     }
   }
 
   for (const type of ['keydown', 'keyup']) {
     window.addEventListener(type, event => {
       if (!event.isTrusted) return;
-      if (!releases[event.key] && !['Escape', 'Enter', 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(event.key)) return;
+      if (!releases[event.key] && !['Escape', 'Enter'].includes(event.key) && !navigationKeys.has(event.key)) return;
       const data = { type, key: event.key, shiftKey: event.shiftKey, at: Date.now() };
       if (topFrame) {
         if (session && !releases[event.key]) { event.preventDefault(); event.stopImmediatePropagation(); }
